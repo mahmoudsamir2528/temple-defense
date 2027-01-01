@@ -92,6 +92,19 @@
     font-size:10.5px;line-height:18px;text-align:center;flex:none;}
   .ov .mapcard .mname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .ov .mapcard .mlock{font-size:9px;opacity:.75;font-weight:600;}
+  .ctitle{font-size:clamp(20px,6.4vw,30px);color:#ffdf8e;margin:0;letter-spacing:.5px;
+    text-shadow:0 3px 0 #4a2f08,0 0 18px rgba(255,200,90,.3);}
+  .cardsrow{display:flex;flex-direction:column;gap:8px;margin-top:14px;width:100%;}
+  .ov .ucard{position:relative;display:flex;align-items:center;gap:9px;margin-top:0;padding:11px 11px;border-radius:9px;
+    background:linear-gradient(#3d2c16,#241a0d);box-shadow:inset 0 0 0 1px #6b4f28,0 3px 0 #120c05;text-align:right;
+    font-family:inherit;color:#f4e6c3;font-weight:800;font-size:13px;}
+  .ov .ucard:active{transform:translateY(2px);box-shadow:inset 0 0 0 1px #6b4f28,0 1px 0 #120c05;}
+  .ucard .uico{width:26px;height:26px;border-radius:6px;flex:none;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35),0 0 8px rgba(255,220,140,.25);}
+  .ucard .utext{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
+  .ucard .uname{font-size:13.5px;color:#ffe9a8;}
+  .ucard .udesc{font-size:11.5px;font-weight:600;color:#d9c79b;line-height:1.3;}
+  .ucard .ustk{font-size:10px;font-weight:700;color:#a89468;flex:none;}
+  .mylist{margin-top:10px;font-size:11px;color:#b9a67e;line-height:1.6;}
   .mini{margin-top:4px;border:0;border-radius:6px;padding:7px 14px;font-family:inherit;font-size:12px;
     font-weight:700;background:#3d2c16;color:#e2d3ab;box-shadow:inset 0 0 0 1px #6b4f28;}
 </style>
@@ -191,19 +204,19 @@ var THEMES = {
 var MAPS = [
   { name:'الوادي',  theme:'valley',
     wpts:[[-1,2],[12,2],[12,7],[3,7],[3,12],[12,12],[12,16],[7,16],[7,17.35]],
-    feat:{pyramid:true}, hpScale:1.00, countScale:1.00, swap:{} },
+    feat:{pyramid:true}, hpScale:2.00, countScale:1.00, swap:{} },
   { name:'الواحة',  theme:'oasis',
     wpts:[[-1,4],[9,4],[9,8],[2,8],[2,12],[10,12],[10,15],[4,15],[4,16],[7,16],[7,17.35]],
-    feat:{pool:{x0:0,y0:8,x1:3,y1:11}}, hpScale:1.36, countScale:1.14, swap:{guard:'mummy'} },
+    feat:{pool:{x0:0,y0:8,x1:3,y1:11}}, hpScale:2.40, countScale:1.14, swap:{guard:'mummy'} },
   { name:'المقبرة', theme:'tomb',
     wpts:[[16,3],[6,3],[6,8],[13,8],[13,13],[3,13],[3,16],[7,16],[7,17.35]],
-    feat:{tombs:true}, hpScale:0.95, countScale:0.92, swap:{spirit:'mummy'} },
+    feat:{tombs:true}, hpScale:1.90, countScale:0.92, swap:{spirit:'mummy'} },
   { name:'ضفة النيل', theme:'nile',
     wpts:[[-1,1],[14,1],[14,6],[5,6],[5,10],[14,10],[14,14],[6,14],[6,16],[7,16],[7,17.35]],
-    feat:{river:{x0:14,y0:0,x1:16,y1:17}}, hpScale:1.02, countScale:1.00, swap:{mummy:'spirit'} },
+    feat:{river:{x0:14,y0:0,x1:16,y1:17}}, hpScale:2.45, countScale:1.00, swap:{mummy:'spirit'} },
   { name:'الهرم',   theme:'pyramid',
     wpts:[[-1,2],[13,2],[13,5],[2,5],[2,9],[13,9],[13,12],[2,12],[2,15],[9,15],[9,16],[7,16],[7,17.35]],
-    feat:{bigPyr:true}, hpScale:1.30, countScale:1.14, swap:{} }
+    feat:{bigPyr:true}, hpScale:2.75, countScale:1.14, swap:{} }
 ];
 
 var mapIndex = 0;
@@ -378,11 +391,87 @@ function buildWaves(mi){
 var WAVES = buildWaves(0);
 var MAXWAVE = BASE_WAVES.length;
 
+/* ================= upgrade cards ================= */
+var CARDS = [
+  { id:'dmg',    name:'شفرات أحدّ',   desc:'ضرر كل الأبراج يزيد 12%',        max:6, col:'#d94b3a' },
+  { id:'rate',   name:'ضرب أسرع',     desc:'سرعة ضرب الأبراج تزيد 12%',      max:6, col:'#e0b83c' },
+  { id:'coin',   name:'تجارة',        desc:'عملات قتل الأعداء تزيد 25%',      max:5, col:'#f2c948' },
+  { id:'range',  name:'عين الصقر',    desc:'مدى كل الأبراج يزيد 10%',        max:4, col:'#5fc46a' },
+  { id:'trap',   name:'أشواك أعمق',   desc:'ضرر الأشواك يزيد 30%',           max:4, col:'#b8914f' },
+  { id:'slow',   name:'لعنة أشد',     desc:'بطء الكاهن يزيد 12%',            max:4, col:'#8fd8ff' },
+  { id:'cost',   name:'بناء أرخص',    desc:'تكلفة الترقية تقل 15%',          max:3, col:'#c9a35e' },
+  { id:'crit',   name:'ضربات قاتلة',  desc:'فرصة الضربة المضاعفة 12%',       max:3, col:'#ff8a3c' },
+  { id:'mud',    name:'رمال متحركة',  desc:'سرعة الأعداء تقل 7%',            max:3, col:'#c5a06a' },
+  { id:'regen',  name:'صيانة',        desc:'المعبد يسترجع 8 صحة كل موجة',    max:3, col:'#5fc46a' },
+  { id:'heal',   name:'قرابين',       desc:'المعبد يسترجع 25 صحة فوراً',     max:99, col:'#7fe08a' },
+  { id:'gold',   name:'كنز',          desc:'140 عملة فوراً',                 max:99, col:'#f2c948' }
+];
+var CARD_BY = {};
+for (var ci=0; ci<CARDS.length; ci++) CARD_BY[CARDS[ci].id] = CARDS[ci];
+
+function cardStacks(id){
+  var n = 0;
+  for (var i=0;i<S.cards.length;i++) if (S.cards[i] === id) n++;
+  return n;
+}
+function applyCard(id){
+  var c = CARD_BY[id];
+  if (!c || cardStacks(id) >= c.max) return false;
+  var m = S.mods;
+  if (id === 'dmg') m.dmg *= 1.12;
+  else if (id === 'rate') m.rate *= 1.12;
+  else if (id === 'coin') m.coin *= 1.25;
+  else if (id === 'range') m.range *= 1.10;
+  else if (id === 'trap') m.trapDmg *= 1.30;
+  else if (id === 'slow') m.slow = Math.min(0.35, m.slow + 0.12);
+  else if (id === 'cost') m.cost *= 0.85;
+  else if (id === 'crit') m.crit = Math.min(0.6, m.crit + 0.12);
+  else if (id === 'mud') m.enemySpd *= 0.93;
+  else if (id === 'regen') m.healPerWave += 8;
+  else if (id === 'heal') S.hp = Math.min(S.maxHp, S.hp + 25);
+  else if (id === 'gold') S.coins += 140;
+  S.cards.push(id);
+  return true;
+}
+function rollCards(n){
+  var seed2 = (mapIndex+1)*7919 + S.wave*131 + S.cards.length*17 + 5 + (S.runSeed||0);
+  function r2(){ seed2 = (seed2*1664525 + 1013904223) >>> 0; return seed2/4294967296; }
+  var pool = [];
+  for (var i=0;i<CARDS.length;i++){
+    var c = CARDS[i];
+    var have = cardStacks(c.id);
+    if (have >= c.max) continue;
+    /* instants are always eligible but weighted lower once taken a lot */
+    var w = (c.max > 9) ? (have >= 2 ? 1 : 2) : 3;
+    for (var k=0;k<w;k++) pool.push(c.id);
+  }
+  var out = [];
+  var guard = 0;
+  while (out.length < n && guard++ < 200){
+    var pick = pool[Math.floor(r2()*pool.length)];
+    if (out.indexOf(pick) === -1) out.push(pick);
+  }
+  return out;
+}
+function offerCards(){
+  S.offers = rollCards(3);
+  S.phase = 'cards';
+  if (typeof document !== 'undefined') showCardOverlay();
+}
+function pickCard(id){
+  if (!S.offers || S.offers.indexOf(id) === -1) return false;
+  applyCard(id);
+  S.offers = null;
+  S.phase = 'build';
+  if (typeof document !== 'undefined'){ hideOverlay(); syncUI(true); }
+  return true;
+}
+
 /* ================= state ================= */
 var S = null;
 function freshMods(){
   return { dmg:1, rate:1, range:1, coin:1, slow:0, trapDmg:1, cost:1,
-           abilDmg:1, abilCd:1, freeze:false };
+           crit:0, enemySpd:1, healPerWave:0, abilDmg:1, abilCd:1, freeze:false };
 }
 function freshState(){
   return {
@@ -390,7 +479,7 @@ function freshState(){
     towers:[], enemies:[], shots:[], parts:[], texts:[],
     sel:null, selTile:null, speed:1, paused:false, time:0, kills:0,
     spawnQ:[], waveActive:false, shake:0, uid:1, coinsEarned:0,
-    mods:freshMods(), cards:[], offers:null, abil:{cd:0, max:22, armed:false},
+    mods:freshMods(), cards:[], offers:null, runSeed:0, abil:{cd:0, max:22, armed:false},
     freeze:{cd:0, max:34, armed:false}, mapIndex:0
   };
 }
@@ -462,7 +551,7 @@ function upCost(t){
 
 /* ================= waves ================= */
 function startWave(){
-  if (S.waveActive || S.wave>=MAXWAVE) return false;
+  if (S.phase !== 'build' || S.waveActive || S.wave>=MAXWAVE) return false;
   S.wave++;
   S.waveActive = true;
   S.phase = 'wave';
@@ -480,10 +569,11 @@ function waveDone(){
   S.waveActive = false;
   var bonus = waveBonus(S.wave);
   S.coins += bonus; S.coinsEarned += bonus;
+  if (S.mods.healPerWave > 0) S.hp = Math.min(S.maxHp, S.hp + S.mods.healPerWave);
   S.texts.push({x:128, y:FY+60, txt:'+'+bonus, life:1.6, col:'#ffe37a', vy:-10});
-  if (S.wave >= MAXWAVE){ S.phase = 'win'; }
-  else { S.phase = 'build'; }
   sfx('done');
+  if (S.wave >= MAXWAVE){ S.phase = 'win'; return; }
+  offerCards();
 }
 
 /* ================= spawning ================= */
@@ -493,7 +583,7 @@ function spawnEnemy(type, w){
   var e = {
     uid: S.uid++, type:type, def:d, s:0,
     hp: Math.round(d.hp*mul), maxHp: Math.round(d.hp*mul),
-    spd: d.spd, armor: d.armor, fly: d.fly,
+    spd: d.spd * (S.mods.enemySpd || 1), armor: d.armor, fly: d.fly,
     slowT:0, slowAmt:0, anim: rnd()*6, x:0, y:0, hitT:0, dead:false
   };
   var p = pathAt(0); e.x = p.x; e.y = p.y;
@@ -505,6 +595,7 @@ function hurt(e, dmg, kind, src){
   if (e.dead) return;
   var d = dmg;
   if (kind==='phys') d = Math.max(1, Math.round(d * (1 - Math.min(0.6, e.armor/(e.armor+12)))));
+  if (S.mods.crit > 0 && rnd() < S.mods.crit){ d *= 2; S.parts.push({x:e.x, y:e.y-8, vx:0, vy:-24, life:0.35, max:0.35, col:'#ffd05a', sz:2}); }
   e.hp -= d;
   e.hitT = 0.12;
   if (e.hp <= 0) killEnemy(e);
@@ -1602,7 +1693,7 @@ function buildCards(){
 }
 
 function tapCard(id){
-  if (S.phase === 'intro' || S.phase === 'over' || S.phase === 'win') return;
+  if (S.phase !== 'build' && S.phase !== 'wave') return;
   if (S.selTile){
     if (build(S.selTile.x, S.selTile.y, id)){
       S.tool = id;
@@ -1709,6 +1800,49 @@ function sfx(name){
 }
 
 /* ================= overlay ================= */
+function modsSummary(){
+  var m = S.mods, out = [];
+  if (m.dmg > 1.001) out.push('ضرر +' + Math.round((m.dmg-1)*100) + '%');
+  if (m.rate > 1.001) out.push('سرعة +' + Math.round((m.rate-1)*100) + '%');
+  if (m.coin > 1.001) out.push('عملات +' + Math.round((m.coin-1)*100) + '%');
+  if (m.range > 1.001) out.push('مدى +' + Math.round((m.range-1)*100) + '%');
+  if (m.trapDmg > 1.001) out.push('أشواك +' + Math.round((m.trapDmg-1)*100) + '%');
+  if (m.slow > 0.001) out.push('بطء +' + Math.round(m.slow*100) + '%');
+  if (m.cost < 0.999) out.push('ترقية أرخص ' + Math.round((1-m.cost)*100) + '%');
+  if (m.crit > 0.001) out.push('ضربات قاتلة ' + Math.round(m.crit*100) + '%');
+  if (m.enemySpd < 0.999) out.push('أعداء أبطأ ' + Math.round((1-m.enemySpd)*100) + '%');
+  if (m.healPerWave > 0) out.push('+' + m.healPerWave + ' صحة كل موجة');
+  return out.length ? out.join(' · ') : '';
+}
+
+function showCardOverlay(){
+  var h = '<h1 class="ctitle">اختار ترقية</h1>' +
+          '<p class="sub2">بعد كل موجة تختار واحدة</p><div class="cardsrow">';
+  for (var i=0;i<S.offers.length;i++){
+    var id = S.offers[i], c = CARD_BY[id], st = cardStacks(id);
+    h += '<button class="ucard" data-card="' + id + '" type="button">' +
+         '<span class="uico" style="background:' + c.col + '"></span>' +
+         '<span class="utext"><span class="uname">' + c.name + '</span>' +
+         '<span class="udesc">' + c.desc + '</span></span>' +
+         (c.max < 9 ? '<span class="ustk">' + st + '/' + c.max + '</span>' : '') +
+         '</button>';
+  }
+  h += '</div>';
+  var sum = modsSummary();
+  if (sum) h += '<div class="mylist">اللى معاك: ' + sum + '</div>';
+  showOverlay(h);
+  var btns = document.querySelectorAll('.ucard');
+  for (var k=0;k<btns.length;k++){
+    btns[k].addEventListener('pointerdown', (function(el){
+      return function(ev){
+        ev.preventDefault(); initAudio();
+        pickCard(el.getAttribute('data-card'));
+        sfx('up');
+      };
+    })(btns[k]));
+  }
+}
+
 function showOverlay(html){
   var ov = document.getElementById('overlay');
   document.getElementById('ovBody').innerHTML = html;
@@ -1757,6 +1891,7 @@ function introOverlay(){
 function startMap(i){
   i = clamp(i, 0, MAPS.length-1);
   S = freshState();
+  S.runSeed = Math.floor(Math.random()*9973);
   S.mapIndex = i;
   loadMap(i);
   WAVES = buildWaves(i);
@@ -1823,6 +1958,7 @@ function pointFromEvent(ev){
   };
 }
 function tapAt(p){
+  if (S.phase !== 'build' && S.phase !== 'wave') return;
   if (p.y < FY || p.y > FY + FIELD_H) return;
   var tx = Math.floor(p.x / TS), ty = Math.floor((p.y - FY) / TS);
   if (tx < 0 || ty < 0 || tx >= GW || ty >= GH) return;
@@ -1937,6 +2073,14 @@ function simStartMap(i){
   return S;
 }
 
+var BOT_PRIORITY = ['dmg','rate','coin','range','trap','crit','slow','mud','cost','regen','gold','heal'];
+function botPick(){
+  if (!S.offers) return null;
+  for (var i=0;i<BOT_PRIORITY.length;i++)
+    if (S.offers.indexOf(BOT_PRIORITY[i]) !== -1) return BOT_PRIORITY[i];
+  return S.offers[0];
+}
+
 function autoRun(maxWaves, verbose, mapI){
   var types = ['spear','archer','trap','fire','spear','archer','priest','obelisk'];
   var ti = 0, log = [];
@@ -1978,6 +2122,7 @@ function autoRun(maxWaves, verbose, mapI){
     startWave();
     var guard2 = 0;
     while (S.waveActive && S.phase === 'wave' && guard2++ < 200000) update(1/60);
+    if (S.phase === 'cards') pickCard(botPick());
     log.push({ wave:S.wave, hp:S.hp, coins:S.coins, towers:S.towers.length, kills:S.kills });
     if (S.phase === 'over') break;
   }
