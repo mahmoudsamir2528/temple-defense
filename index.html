@@ -30,7 +30,7 @@
           transition:width .18s ease, background .3s ease;}
   #hpTxt{position:absolute;inset:0;font-size:9px;font-weight:800;line-height:11px;text-align:center;
          color:#08240f;letter-spacing:.5px;}
-  #waveTxt{font-size:11px;font-weight:800;color:#f0d79a;white-space:nowrap;}
+  #waveTxt{font-size:10px;font-weight:800;color:#f0d79a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #speedBtn,#muteBtn{width:26px;height:74%;border:0;border-radius:6px;background:#2a1a0d;color:#f0d79a;
       font-family:inherit;font-size:11px;font-weight:800;box-shadow:inset 0 0 0 1px #6b4f28;}
   #speedBtn.on{background:#7a5a1c;color:#ffeaa6;}
@@ -71,7 +71,7 @@
   #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:6%;
      background:radial-gradient(circle at 50% 35%, rgba(60,38,12,.92), rgba(8,5,2,.97));z-index:9;}
   #overlay.hidden{display:none;}
-  .ov{text-align:center;max-width:100%;}
+  .ov{text-align:center;max-width:100%;width:100%;}
   .ov h1{margin:0;font-size:clamp(24px,8.4vw,40px);color:#ffdf8e;letter-spacing:1px;
      text-shadow:0 3px 0 #4a2f08,0 0 22px rgba(255,200,90,.35);}
   .ov p{margin:8px 0 0;font-size:clamp(11.5px,3.6vw,15px);line-height:1.85;color:#e5d4ae;}
@@ -81,6 +81,19 @@
      box-shadow:0 5px 0 #7d560c;}
   .ov button:active{transform:translateY(3px);box-shadow:0 2px 0 #7d560c;}
   .rowhint{margin-top:12px;font-size:clamp(10.5px,3.2vw,13px);color:#b9a67e;line-height:1.7;}
+  .sub2{margin-top:6px;font-size:clamp(11px,3.4vw,14px);color:#cdbb92;}
+  .maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:14px;width:100%;}
+  .ov .mapcard{position:relative;display:flex;align-items:center;gap:6px;min-width:0;border:0;border-radius:8px;
+    padding:10px 8px;margin-top:0;font-family:inherit;font-size:12.5px;line-height:1.2;font-weight:800;color:#f6e8c2;text-align:right;
+    background:linear-gradient(#4a3418,#2c1f0e);box-shadow:inset 0 0 0 1px #6b4f28,0 3px 0 #120c05;}
+  .ov .mapcard:active{transform:translateY(2px);box-shadow:inset 0 0 0 1px #6b4f28,0 1px 0 #120c05;}
+  .ov .mapcard.locked{filter:saturate(.2) brightness(.55);}
+  .ov .mapcard .mnum{width:18px;height:18px;border-radius:50%;background:#f2c948;color:#2a1a05;
+    font-size:10.5px;line-height:18px;text-align:center;flex:none;}
+  .ov .mapcard .mname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .ov .mapcard .mlock{font-size:9px;opacity:.75;font-weight:600;}
+  .mini{margin-top:4px;border:0;border-radius:6px;padding:7px 14px;font-family:inherit;font-size:12px;
+    font-weight:700;background:#3d2c16;color:#e2d3ab;box-shadow:inset 0 0 0 1px #6b4f28;}
 </style>
 </head>
 <body>
@@ -154,14 +167,52 @@ function drawTxt(g, s, x, y, col, sc){
   }
 }
 
-/* ================= map ================= */
-/* waypoints in tile units (path centre line) */
-var WPTS = [[-1,2],[12,2],[12,7],[3,7],[3,12],[12,12],[12,16],[7,16],[7,17.35]];
-var PATH = [];        /* pixel points */
-var SEGS = [];        /* {x0,y0,x1,y1,len,acc} */
-var PATH_LEN = 0;
+/* ================= maps ================= */
+var TEMPLE = { x0:3, y0:17, x1:11, y1:21 };  /* tiles, exclusive end */
 
-(function buildPath(){
+var THEMES = {
+  valley:{ sand:'#d9b782', sandL:'#e7cb98', sandD:'#c5a06a', sandDD:'#ab8852',
+           road:'#9d9487', roadL:'#b8afa2', roadM:'#8b8277', roadD:'#6b635a', roadEdge:'#bfa882',
+           decor:['palm','rock','obelisk','bush','column','pot','skull'] },
+  oasis:{ sand:'#ccbd8c', sandL:'#ded2a6', sandD:'#b6a774', sandDD:'#9b8d60',
+          road:'#b59b73', roadL:'#c9b18d', roadM:'#a08a64', roadD:'#7d6a4c', roadEdge:'#c8b88b',
+          decor:['palm','palm','bush','bush','rock','pot','reed'] },
+  tomb:{ sand:'#b6a381', sandL:'#c8b694', sandD:'#a08d6b', sandDD:'#877556',
+         road:'#8f8a80', roadL:'#a8a297', roadM:'#7d786f', roadD:'#5f5b54', roadEdge:'#a89a80',
+         decor:['column','column','skull','rock','dead','pot'] },
+  nile:{ sand:'#d4bc8d', sandL:'#e4d0a7', sandD:'#bfa673', sandDD:'#a38a58',
+         road:'#a9855c', roadL:'#c2a077', roadM:'#96744f', roadD:'#725a3c', roadEdge:'#c4ab84',
+         decor:['reed','reed','palm','bush','rock','pot'] },
+  pyramid:{ sand:'#cdbf9c', sandL:'#ded2b3', sandD:'#b8a985', sandDD:'#9c8d6a',
+            road:'#c0b49a', roadL:'#d5cab2', roadM:'#aca088', roadD:'#877c66', roadEdge:'#d0c3a6',
+            decor:['column','obelisk','rock','dead','skull'] }
+};
+
+var MAPS = [
+  { name:'الوادي',  theme:'valley',
+    wpts:[[-1,2],[12,2],[12,7],[3,7],[3,12],[12,12],[12,16],[7,16],[7,17.35]],
+    feat:{pyramid:true}, hpScale:1.00, countScale:1.00, swap:{} },
+  { name:'الواحة',  theme:'oasis',
+    wpts:[[-1,4],[9,4],[9,8],[2,8],[2,12],[10,12],[10,15],[4,15],[4,16],[7,16],[7,17.35]],
+    feat:{pool:{x0:0,y0:8,x1:3,y1:11}}, hpScale:1.36, countScale:1.14, swap:{guard:'mummy'} },
+  { name:'المقبرة', theme:'tomb',
+    wpts:[[16,3],[6,3],[6,8],[13,8],[13,13],[3,13],[3,16],[7,16],[7,17.35]],
+    feat:{tombs:true}, hpScale:0.95, countScale:0.92, swap:{spirit:'mummy'} },
+  { name:'ضفة النيل', theme:'nile',
+    wpts:[[-1,1],[14,1],[14,6],[5,6],[5,10],[14,10],[14,14],[6,14],[6,16],[7,16],[7,17.35]],
+    feat:{river:{x0:14,y0:0,x1:16,y1:17}}, hpScale:1.02, countScale:1.00, swap:{mummy:'spirit'} },
+  { name:'الهرم',   theme:'pyramid',
+    wpts:[[-1,2],[13,2],[13,5],[2,5],[2,9],[13,9],[13,12],[2,12],[2,15],[9,15],[9,16],[7,16],[7,17.35]],
+    feat:{bigPyr:true}, hpScale:1.30, countScale:1.14, swap:{} }
+];
+
+var mapIndex = 0;
+var WPTS = [], PATH = [], SEGS = [], PATH_LEN = 0, DECOR = [];
+var KIND = new Uint8Array(GW*GH);
+var FEAT = {};
+
+function rebuildPath(){
+  PATH = []; SEGS = []; PATH_LEN = 0;
   for (var i=0;i<WPTS.length;i++) PATH.push({x:tileX(WPTS[i][0]), y:tileY(WPTS[i][1])});
   for (var j=0;j<PATH.length-1;j++){
     var a = PATH[j], b = PATH[j+1];
@@ -169,7 +220,7 @@ var PATH_LEN = 0;
     SEGS.push({x0:a.x,y0:a.y,x1:b.x,y1:b.y,len:len,acc:PATH_LEN});
     PATH_LEN += len;
   }
-})();
+}
 
 function pathAt(s){
   s = clamp(s, 0, PATH_LEN-0.0001);
@@ -183,42 +234,67 @@ function pathAt(s){
   return {x:PATH[0].x, y:PATH[0].y, i:0};
 }
 
-var TEMPLE = { x0:3, y0:17, x1:11, y1:21 };  /* tiles, exclusive end */
-
-var DECOR = [
-  {t:'palm',    x:0,  y:0},  {t:'palm',   x:15, y:0},
-  {t:'palm',    x:0,  y:19}, {t:'palm',   x:15, y:18},
-  {t:'obelisk', x:14, y:4},  {t:'obelisk',x:1,  y:14},
-  {t:'rock',    x:1,  y:9},  {t:'rock',   x:14, y:14},
-  {t:'column',  x:0,  y:7},  {t:'column', x:15, y:11},
-  {t:'rock',    x:6,  y:0},  {t:'bush',   x:9,  y:0},
-  {t:'bush',    x:1,  y:4},  {t:'rock',   x:15, y:15},
-  {t:'pot',     x:0,  y:3},  {t:'pot',    x:15, y:3},
-  {t:'skull',   x:2,  y:11}, {t:'skull',  x:13, y:17},
-  {t:'column',  x:0,  y:16}, {t:'bush',   x:14, y:8}
-];
-
-/* tile kinds: 0 = buildable sand, 1 = path, 2 = blocked */
-var KIND = new Uint8Array(GW*GH);
-(function markTiles(){
+function markTiles(){
   for (var i=0;i<GW*GH;i++) KIND[i] = 0;
-  /* path cells */
   for (var s=0; s<=PATH_LEN; s+=2){
     var p = pathAt(s);
     var tx = Math.floor(p.x/TS), ty = Math.floor((p.y-FY)/TS);
     if (tx>=0 && tx<GW && ty>=0 && ty<GH) KIND[ty*GW+tx] = 1;
   }
-  /* temple cells */
   for (var y=TEMPLE.y0; y<TEMPLE.y1; y++)
     for (var x=TEMPLE.x0; x<TEMPLE.x1; x++)
       if (y>=0&&y<GH&&x>=0&&x<GW) KIND[y*GW+x] = 2;
-  /* decor cells */
+  var wat = FEAT.pool || FEAT.river;
+  if (wat){
+    for (var wy=wat.y0; wy<wat.y1; wy++)
+      for (var wx=wat.x0; wx<wat.x1; wx++)
+        if (wy>=0&&wy<GH&&wx>=0&&wx<GW && KIND[wy*GW+wx]!==1) KIND[wy*GW+wx] = 2;
+  }
   for (var d=0; d<DECOR.length; d++) KIND[DECOR[d].y*GW + DECOR[d].x] = 2;
-})();
+}
+
+/* deterministic decor scatter that never lands on the path or temple */
+function placeDecor(mi, pool){
+  DECOR = [];
+  var rng = (mi+1)*7919 + 13;
+  function rnd2(){ rng = (rng*1664525 + 1013904223) >>> 0; return rng/4294967296; }
+  var cand = [];
+  for (var y=0;y<GH;y++) for (var x=0;x<GW;x++){
+    if (KIND[y*GW+x] !== 0) continue;
+    if (y >= 17 && x >= TEMPLE.x0-1 && x <= TEMPLE.x1) continue;
+    var edge = (x<=1 || x>=GW-2 || y<=1 || y>=GH-2);
+    cand.push({x:x, y:y, score: (edge?2:0) + (rnd2()<0.18?1:0) + rnd2()*0.5});
+  }
+  cand.sort(function(a,b){ return b.score - a.score; });
+  var picked = [];
+  for (var i=0;i<cand.length && picked.length<20;i++){
+    var c = cand[i], ok = true;
+    for (var k=0;k<picked.length;k++){
+      if (Math.abs(picked[k].x-c.x) <= 1 && Math.abs(picked[k].y-c.y) <= 1){ ok = false; break; }
+    }
+    if (!ok) continue;
+    picked.push(c);
+    DECOR.push({ t: pool[Math.floor(rnd2()*pool.length)], x:c.x, y:c.y });
+  }
+}
 
 function kindAt(x,y){
   if (x<0||y<0||x>=GW||y>=GH) return 2;
   return KIND[y*GW+x];
+}
+
+function loadMap(i){
+  mapIndex = i;
+  var M = MAPS[i];
+  WPTS = M.wpts; FEAT = M.feat || {};
+  var th = THEMES[M.theme];
+  C.sand = th.sand; C.sandL = th.sandL; C.sandD = th.sandD; C.sandDD = th.sandDD;
+  C.road = th.road; C.roadL = th.roadL; C.roadM = th.roadM; C.roadD = th.roadD; C.roadEdge = th.roadEdge;
+  rebuildPath();
+  markTiles();
+  placeDecor(i, th.decor);
+  markTiles();
+  if (typeof document !== 'undefined' && document.createElement) bg = renderBackground();
 }
 
 /* ================= tower data ================= */
@@ -262,7 +338,7 @@ var ETYPES = {
 };
 
 /* ================= waves ================= */
-var WAVES = [
+var BASE_WAVES = [
   [{t:'scarab',n:8, gap:1.0,  d:0}],
   [{t:'scarab',n:12,gap:0.85, d:0}],
   [{t:'scarab',n:10,gap:0.80, d:0},{t:'runner',n:4, gap:1.2, d:8}],
@@ -284,21 +360,43 @@ var WAVES = [
   [{t:'guard', n:12,gap:1.50, d:0},{t:'mummy', n:14,gap:1.0, d:4},{t:'spirit',n:10,gap:0.9,d:8}],
   [{t:'boss',  n:1, gap:1.00, d:0},{t:'guard', n:6, gap:2.5, d:3},{t:'spirit',n:8, gap:1.2,d:6}]
 ];
-var MAXWAVE = WAVES.length;
+
+function buildWaves(mi){
+  var M = MAPS[mi], out = [];
+  for (var i=0;i<BASE_WAVES.length;i++){
+    var g = BASE_WAVES[i], ng = [];
+    for (var j=0;j<g.length;j++){
+      var gr = g[j];
+      var type = (M.swap && M.swap[gr.t]) || gr.t;
+      var n = Math.max(1, Math.round(gr.n * (M.countScale || 1)));
+      ng.push({ t:type, n:n, gap:gr.gap, d:gr.d });
+    }
+    out.push(ng);
+  }
+  return out;
+}
+var WAVES = buildWaves(0);
+var MAXWAVE = BASE_WAVES.length;
 
 /* ================= state ================= */
 var S = null;
+function freshMods(){
+  return { dmg:1, rate:1, range:1, coin:1, slow:0, trapDmg:1, cost:1,
+           abilDmg:1, abilCd:1, freeze:false };
+}
 function freshState(){
   return {
     phase:'intro', coins:220, hp:100, maxHp:100, wave:0,
     towers:[], enemies:[], shots:[], parts:[], texts:[],
     sel:null, selTile:null, speed:1, paused:false, time:0, kills:0,
-    spawnQ:[], waveActive:false, shake:0, uid:1, coinsEarned:0
+    spawnQ:[], waveActive:false, shake:0, uid:1, coinsEarned:0,
+    mods:freshMods(), cards:[], offers:null, abil:{cd:0, max:22, armed:false},
+    freeze:{cd:0, max:34, armed:false}, mapIndex:0
   };
 }
 S = freshState();
 
-function hpMul(w){ return 1 + 0.18*(w-1); }
+function hpMul(w){ return (1 + 0.18*(w-1)) * (MAPS[mapIndex].hpScale || 1); }
 function waveBonus(w){ return 30 + w*6; }
 
 /* ================= building ================= */
@@ -331,9 +429,9 @@ function build(tx,ty,id){
 }
 function upgrade(t){
   if (!t || t.lvl>=2) return false;
-  var nx = TOWERS[t.id].lv[t.lvl+1];
-  if (S.coins < nx.cost) return false;
-  S.coins -= nx.cost; t.spent += nx.cost; t.lvl++; t.flash = 0.4;
+  var c = upCost(t);
+  if (S.coins < c) return false;
+  S.coins -= c; t.spent += c; t.lvl++; t.flash = 0.4;
   sfx('up'); return true;
 }
 function sell(t){
@@ -346,8 +444,20 @@ function sell(t){
   return true;
 }
 function tstat(t){
-  var lv = TOWERS[t.id].lv[t.lvl];
-  return { dmg:lv.dmg, cd:lv.cd, r:lv.r, slow:lv.slow||0, chain:lv.chain||0, kind:TOWERS[t.id].kind };
+  var lv = TOWERS[t.id].lv[t.lvl], m = S.mods;
+  var dmg = lv.dmg * m.dmg * (t.id === 'trap' ? m.trapDmg : 1);
+  return {
+    dmg: Math.round(dmg * 10) / 10,
+    cd: lv.cd / m.rate,
+    r: lv.r * m.range,
+    slow: Math.min(0.8, (lv.slow || 0) + m.slow),
+    chain: lv.chain || 0,
+    kind: TOWERS[t.id].kind
+  };
+}
+function upCost(t){
+  if (t.lvl >= 2) return 0;
+  return Math.round(TOWERS[t.id].lv[t.lvl+1].cost * S.mods.cost);
 }
 
 /* ================= waves ================= */
@@ -402,9 +512,10 @@ function hurt(e, dmg, kind, src){
 function killEnemy(e){
   if (e.dead) return;
   e.dead = true;
-  S.coins += e.def.coin; S.coinsEarned += e.def.coin;
+  var gain = Math.max(1, Math.round(e.def.coin * S.mods.coin));
+  S.coins += gain; S.coinsEarned += gain;
   S.kills++;
-  S.texts.push({x:e.x, y:e.y-10, txt:'+'+e.def.coin, life:1.1, col:'#ffe37a', vy:-16});
+  S.texts.push({x:e.x, y:e.y-10, txt:'+'+gain, life:1.1, col:'#ffe37a', vy:-16});
   for (var i=0;i<(e.type==='boss'?26:7);i++){
     S.parts.push({x:e.x, y:e.y, vx:(rnd()-0.5)*60, vy:(rnd()-0.6)*60,
       life:0.35+rnd()*0.5, max:0.85, col: e.type==='boss'?'#ff9a3c':'#c9a165', sz: e.type==='boss'?2:1});
@@ -702,8 +813,8 @@ function drawSand(g){
 }
 
 function drawHorizon(g){
-  px(g,0,0,FIELD_W,32,'#c8a672');
-  for (var x=0;x<FIELD_W;x+=3) px(g,x,30+((x*5)%3),3,1,'#bd9a68');
+  px(g,0,0,FIELD_W,32,C.sandD);
+  for (var x=0;x<FIELD_W;x+=3) px(g,x,30+((x*5)%3),3,1,C.sandDD);
   function pyr(cx, base, h, col, shade){
     for (var i=0;i<h;i++){
       var w = Math.round((h-i)*1.85);
@@ -711,12 +822,12 @@ function drawHorizon(g){
       if (shade && w>3) px(g, cx+w/2-Math.round(w*0.32), base-i, Math.round(w*0.32), 1, shade);
     }
   }
-  pyr(46, 31, 18, '#c9a878', '#bd9a68');
-  pyr(84, 31, 25, '#c2a06e', '#b59263');
-  pyr(186, 31, 15, '#c9a878', '#bd9a68');
-  pyr(224, 31, 21, '#c2a06e', '#b59263');
+  pyr(46, 31, 18, C.sandL, C.sand);
+  pyr(84, 31, 25, C.sand, C.sandD);
+  pyr(186, 31, 15, C.sandL, C.sand);
+  pyr(224, 31, 21, C.sand, C.sandD);
   /* haze */
-  for (var x2=0;x2<FIELD_W;x2+=2) px(g,x2,25+((x2*7)%6),2,1,'#d3b385');
+  for (var x2=0;x2<FIELD_W;x2+=2) px(g,x2,25+((x2*7)%6),2,1,C.sandL);
 }
 
 function drawRoadTile(g, tx, ty){
@@ -893,12 +1004,86 @@ function drawSkull(g,x,y){
   px(g,x+7,y+10,1,1,'#3a2a14'); px(g,x+9,y+10,1,1,'#3a2a14');
 }
 
+function drawWater(g, x0, y0, x1, y1){
+  var w = x1-x0, h = y1-y0;
+  px(g,x0,y0,w,h,'#3f7f9a');
+  px(g,x0,y0,w,2,'#4f95b0');
+  for (var i=0;i<Math.floor(h/4);i++){
+    var yy = y0+3+i*4;
+    px(g, x0+((i*7)%Math.max(1,w-8))+2, yy, 5+((i*3)%6), 1, '#5fa8c4');
+    px(g, x0+((i*11)%Math.max(1,w-10))+3, yy+2, 4, 1, '#34718c');
+  }
+  /* wavy sandy banks */
+  var sandC = C.roadEdge;
+  for (var by=0; by<h; by+=2){
+    var notch = Math.round(Math.sin(by/7)*2);
+    if (x0 > 0) px(g, x0-3+notch, y0+by, 3, 2, sandC);
+    if (x1 < FIELD_W) px(g, x1-notch, y0+by, 3, 2, sandC);
+  }
+  for (var bx=0; bx<w; bx+=2){
+    var notch2 = Math.round(Math.sin(bx/9)*2);
+    if (y0 > 0) px(g, x0+bx, y0-2+notch2, 2, 2, sandC);
+    if (y1 < FIELD_H) px(g, x0+bx, y1-notch2, 2, 2, sandC);
+  }
+  /* wet edge line */
+  g.globalAlpha = 0.35;
+  if (x0 > 0) px(g, x0, y0, 1, h, '#2f6a84');
+  if (x1 < FIELD_W) px(g, x1-1, y0, 1, h, '#2f6a84');
+  g.globalAlpha = 1;
+}
+function drawReed(g,x,y){
+  for (var i=0;i<3;i++){
+    var bx = x+4+i*3;
+    px(g,bx,y+6,1,9,'#6b8a3c');
+    px(g,bx-1,y+4,3,3,'#8aa84c');
+    px(g,bx,y+2,1,3,'#9cbb5c');
+  }
+}
+function drawDeadTree(g,x,y){
+  px(g,x+7,y+4,3,11,'#5a4632');
+  px(g,x+4,y+6,4,2,'#5a4632');
+  px(g,x+9,y+8,4,2,'#5a4632');
+  px(g,x+5,y+3,2,4,'#6b5540');
+  px(g,x+9,y+2,2,6,'#6b5540');
+  px(g,x+6,y+14,5,2,'#4a3826');
+}
+function drawTomb(g,x,y){
+  px(g,x+1,y+6,14,9,C.wallD);
+  px(g,x+1,y+6,14,2,C.wall);
+  px(g,x+5,y+10,6,5,'#2a2018');
+  px(g,x+3,y+3,10,3,C.wallDD);
+  px(g,x+5,y+1,6,2,C.wallD);
+  px(g,x+7,y+7,2,2,C.goldD);
+}
+function drawBigPyramid(g){
+  var cx = 128, base = 33, h = 31;
+  for (var i=0;i<h;i++){
+    var w = Math.round((h-i)*2.3);
+    px(g, cx-w/2, base-i, w, 1, i%3 ? C.sandL : C.sand);
+    if (w > 4) px(g, cx+w/2-Math.round(w*0.34), base-i, Math.round(w*0.34), 1, C.sandD);
+  }
+  px(g, cx-5, base-h, 10, 5, C.gold);
+  px(g, cx-2, base-h-3, 4, 3, C.goldL);
+  /* two smaller ones flanking */
+  for (var k=0;k<2;k++){
+    var sx = k ? 208 : 44, sh = k ? 15 : 19;
+    for (var j=0;j<sh;j++){
+      var w2 = Math.round((sh-j)*2.0);
+      px(g, sx-w2/2, base-j, w2, 1, k ? C.sand : C.sandL);
+    }
+  }
+}
+
 function renderBackground(){
   var c = document.createElement('canvas'); c.width = FIELD_W; c.height = FIELD_H;
   var g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   seed = 987654321;
   drawSand(g);
   drawHorizon(g);
+  if (FEAT.bigPyr) drawBigPyramid(g);
+  if (FEAT.tombs) for (var tt=0; tt<5; tt++) drawTomb(g, 10+tt*50, 4);
+  if (FEAT.pool) drawWater(g, FEAT.pool.x0*TS, FEAT.pool.y0*TS, FEAT.pool.x1*TS, FEAT.pool.y1*TS);
+  if (FEAT.river) drawWater(g, FEAT.river.x0*TS, FEAT.river.y0*TS, FEAT.river.x1*TS, FEAT.river.y1*TS);
   for (var ty=0;ty<GH;ty++) for (var tx=0;tx<GW;tx++)
     if (kindAt(tx,ty)===1) drawRoadTile(g, tx, ty);
   drawRoadEdges(g);
@@ -911,6 +1096,8 @@ function renderBackground(){
     else if (o.t==='bush') drawBush(g,dx,dy);
     else if (o.t==='pot') drawPot(g,dx,dy);
     else if (o.t==='skull') drawSkull(g,dx,dy);
+    else if (o.t==='reed') drawReed(g,dx,dy);
+    else if (o.t==='dead') drawDeadTree(g,dx,dy);
   }
   drawTemple(g);
   px(g,0,0,FIELD_W,2,'#3b2a14');
@@ -1237,7 +1424,19 @@ function drawTexts(g){
 
 /* ================= highlights / gate ================= */
 function drawGate(g){
-  var p = PATH[0], x = 6, y = p.y;
+  var p = PATH[0];
+  var s0 = SEGS[0] || {x0:p.x,x1:p.x+1,y0:p.y,y1:p.y};
+  var horiz = Math.abs(s0.y1 - s0.y0) < 1;
+  var x = horiz ? (p.x < FIELD_W/2 ? 6 : FIELD_W-6) : p.x;
+  var y = horiz ? p.y : (p.y < FY+40 ? FY+8 : p.y);
+  if (!horiz){
+    /* vertical entry: draw a top gate */
+    px(g, x-9, y-8, 18, 6, '#5a2e1c');
+    px(g, x-6, y-4, 12, 4, '#4a2418');
+    glow(g, x, y-2, 14, 'rgba(255,150,60,1)', 0.35);
+    px(g, x-2, y-6, 4, 6, C.fire1);
+    return;
+  }
   var gl = 0.25 + Math.sin(S.time*3)*0.08;
   g.globalAlpha = gl; px(g, x-8, y-14, 16, 28, '#6a2a1a'); g.globalAlpha = 1;
   px(g, x-2, y-16, 4, 32, '#4a2418');
@@ -1435,7 +1634,7 @@ function syncUI(force){
     document.getElementById('hpTxt').textContent = Math.max(0, Math.round(S.hp));
   }
   var wt = document.getElementById('waveTxt');
-  var wtxt = (S.waveActive ? S.wave : S.wave) + '/' + MAXWAVE;
+  var wtxt = MAPS[mapIndex].name + ' ' + S.wave + '/' + MAXWAVE;
   if (wt.textContent !== wtxt) wt.textContent = wtxt;
 
   var wb = document.getElementById('waveBtn');
@@ -1517,36 +1716,103 @@ function showOverlay(html){
 }
 function hideOverlay(){ document.getElementById('overlay').classList.add('hidden'); }
 
+function progressKey(){ return 'td_unlocked_v2'; }
+function loadProgress(){
+  try { var v = localStorage.getItem(progressKey()); return v ? clamp(parseInt(v,10)||0, 0, MAPS.length-1) : 0; }
+  catch(e){ return 0; }
+}
+function saveProgress(i){
+  try { if (i > loadProgress()) localStorage.setItem(progressKey(), String(i)); } catch(e){}
+}
+
 function introOverlay(){
+  var unlocked = loadProgress();
+  var cards = '';
+  for (var i=0;i<MAPS.length;i++){
+    var locked = i > unlocked;
+    cards += '<button class="mapcard' + (locked?' locked':'') + '" data-map="' + i + '" type="button"' + (locked?' disabled':'') + '>' +
+      '<span class="mnum">' + (i+1) + '</span>' +
+      '<span class="mname">' + MAPS[i].name + '</span>' +
+      '</button>';
+  }
   showOverlay(
     '<h1>دفاع عن المعبد</h1>' +
-    '<p>٢٠ موجة جاية على المعبد.<br>' +
-    'دوس على الأرض واختار برج من تحت.<br>' +
-    'الأشواك تتحط على الطريق نفسه.</p>' +
-    '<p class="rowhint">كل عدو ضعيف قدام حاجة:<br>الطاير مش بيلمس الأشواك · المدرّع بيتخطاه النار والمسلة</p>' +
-    '<button id="btnGo" type="button">ابدأ الدفاع</button>'
+    '<p class="sub2">حملة ٥ خرائط · ٢٠ موجة فى كل خريطة</p>' +
+    '<div class="maps">' + cards + '</div>' +
+    '<p class="rowhint">دوس على الأرض واختار برج من تحت · الأشواك تتحط على الطريق<br>الطاير مش بيلمس الأشواك · المدرّع بيتخطاه النار والمسلة</p>'
   );
-  document.getElementById('btnGo').addEventListener('pointerdown', function(e){
-    e.preventDefault(); initAudio(); hideOverlay(); S.phase = 'build'; syncUI(true);
-  });
+  var btns = document.querySelectorAll('.mapcard');
+  for (var k=0;k<btns.length;k++){
+    btns[k].addEventListener('pointerdown', (function(el){
+      return function(ev){
+        ev.preventDefault(); initAudio();
+        var mi = parseInt(el.getAttribute('data-map'),10);
+        if (isNaN(mi)) return;
+        startMap(mi);
+      };
+    })(btns[k]));
+  }
 }
-function overOverlay(win){
-  var title = win ? 'صمدت!' : 'المعبد اتهد';
-  var body = win
-    ? '<p class="big">عدّيت الـ٢٠ موجة</p><p>قتلت ' + S.kills + ' عدو · جمعت ' + S.coinsEarned + ' عملة</p>'
-    : '<p class="big">وصلت للموجة ' + S.wave + ' من ' + MAXWAVE + '</p><p>قتلت ' + S.kills + ' عدو</p>';
-  showOverlay('<h1>' + title + '</h1>' + body + '<button id="btnAgain" type="button">من الأول</button>');
-  document.getElementById('btnAgain').addEventListener('pointerdown', function(e){
-    e.preventDefault(); restart();
-  });
-}
-function restart(){
+
+function startMap(i){
+  i = clamp(i, 0, MAPS.length-1);
   S = freshState();
+  S.mapIndex = i;
+  loadMap(i);
+  WAVES = buildWaves(i);
   S.phase = 'build';
+  saveProgress(i);
   hideOverlay();
   syncUI(true);
   render();
 }
+
+function nextMap(){
+  if (S.mapIndex + 1 < MAPS.length) startMap(S.mapIndex + 1);
+  else { S.phase = 'campaign'; showOverlay(campaignHTML()); bindCampaign(); }
+}
+
+function campaignHTML(){
+  return '<h1>خلصت الحملة</h1>' +
+    '<p class="big">الخرائط الخمسة كلها صمدت</p>' +
+    '<p>قتلت ' + S.kills + ' عدو فى آخر خريطة</p>' +
+    '<button id="btnAgain" type="button">من الأول</button>';
+}
+function bindCampaign(){
+  document.getElementById('btnAgain').addEventListener('pointerdown', function(e){ e.preventDefault(); introOverlay(); });
+}
+
+function overOverlay(win){
+  if (win){
+    var last = (S.mapIndex >= MAPS.length-1);
+    if (last){
+      showOverlay(campaignHTML());
+      bindCampaign();
+      return;
+    }
+    showOverlay(
+      '<h1>خلصت ' + MAPS[S.mapIndex].name + '</h1>' +
+      '<p class="big">٢٠ موجة عدّت</p>' +
+      '<p>قتلت ' + S.kills + ' عدو · فاضل من المعبد ' + Math.round(S.hp) + '</p>' +
+      '<button id="btnNext" type="button">الخريطة اللى بعدها: ' + MAPS[S.mapIndex+1].name + '</button>' +
+      '<p class="rowhint"><button class="mini" id="btnReplay" type="button">أعيد الخريطة دى</button></p>'
+    );
+    document.getElementById('btnNext').addEventListener('pointerdown', function(e){ e.preventDefault(); nextMap(); });
+    document.getElementById('btnReplay').addEventListener('pointerdown', function(e){ e.preventDefault(); startMap(S.mapIndex); });
+    return;
+  }
+  showOverlay(
+    '<h1>المعبد اتهد</h1>' +
+    '<p class="big">' + MAPS[S.mapIndex].name + ' · الموجة ' + S.wave + ' من ' + MAXWAVE + '</p>' +
+    '<p>قتلت ' + S.kills + ' عدو</p>' +
+    '<button id="btnAgain" type="button">أعيد الخريطة</button>' +
+    '<p class="rowhint"><button class="mini" id="btnMaps" type="button">اختار خريطة</button></p>'
+  );
+  document.getElementById('btnAgain').addEventListener('pointerdown', function(e){ e.preventDefault(); startMap(S.mapIndex); });
+  document.getElementById('btnMaps').addEventListener('pointerdown', function(e){ e.preventDefault(); introOverlay(); });
+}
+
+function restart(){ startMap(S.mapIndex); }
 
 /* ================= input ================= */
 function pointFromEvent(ev){
@@ -1612,7 +1878,7 @@ function boot(){
   canvas.width = W; canvas.height = H;
   ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  bg = renderBackground();
+  loadMap(0);
   buildCards();
 
   document.getElementById('waveBtn').addEventListener('pointerdown', function(e){
@@ -1662,9 +1928,19 @@ function boot(){
 }
 
 /* ================= headless api ================= */
-function autoRun(maxWaves, verbose){
+function simStartMap(i){
+  S = freshState();
+  S.mapIndex = i;
+  loadMap(i);
+  WAVES = buildWaves(i);
+  S.phase = 'build';
+  return S;
+}
+
+function autoRun(maxWaves, verbose, mapI){
   var types = ['spear','archer','trap','fire','spear','archer','priest','obelisk'];
   var ti = 0, log = [];
+  if (mapI !== undefined && mapI !== null) simStartMap(mapI);
   S.phase = 'build';
   for (var w=0; w<maxWaves; w++){
     /* spend coins: upgrade first when rich, else build */
@@ -1732,9 +2008,20 @@ function selfTest(){
   spawnEnemy('scarab', 1);
   for (var j=0;j<3000;j++) update(1/60);
   ok('enemy reaching temple hurts it (' + S.hp + ')', S.hp < 100);
-  S = freshState();
-  var res = autoRun(6);
+  var mapReport = [];
+  for (var mi=0; mi<MAPS.length; mi++){
+    var st2 = simStartMap(mi);
+    var buildable = 0, pathTiles = 0;
+    for (var q=0;q<GW*GH;q++){ if (KIND[q]===1) pathTiles++; else if (KIND[q]===0) buildable++; }
+    ok('map ' + (mi+1) + ' ' + MAPS[mi].name + ': path ' + Math.round(PATH_LEN) + 'px, ' + buildable + ' build spots',
+       PATH_LEN > 500 && buildable > 80 && pathTiles > 20);
+    mapReport.push(MAPS[mi].name + ':' + Math.round(PATH_LEN) + '/' + buildable);
+  }
+  var res = autoRun(6, false, 0);
   ok('autorun 6 waves: ' + JSON.stringify(res), res.wave >= 6 && isFinite(res.hp));
+  var res5 = autoRun(4, false, 4);
+  ok('map5 runs: ' + JSON.stringify(res5), res5.wave >= 4 && isFinite(res5.hp));
+  simStartMap(0);
   if (typeof document !== 'undefined') document.documentElement.setAttribute('data-selftest', out.join(' | '));
   return out;
 }
@@ -1745,8 +2032,12 @@ var API = {
   update:update, build:build, upgrade:upgrade, sell:sell, startWave:startWave,
   spawnEnemy:spawnEnemy, simRun:simRun, autoRun:autoRun, canBuild:canBuild,
   towerAt:towerAt, tstat:tstat, pathAt:pathAt, TOWERS:TOWERS, WAVES:WAVES,
-  PATH_LEN:PATH_LEN, MAXWAVE:MAXWAVE, selfTest:selfTest
+  PATH_LEN:PATH_LEN, MAXWAVE:MAXWAVE, selfTest:selfTest,
+  MAPS:MAPS, loadMap:loadMap, simStartMap:simStartMap, startMap:startMap,
+  mapIndex:function(){ return mapIndex; }, kindAt:kindAt
 };
+loadMap(0);
+
 if (typeof window !== 'undefined'){
   window.__game = API;
   var params = new URLSearchParams(location.search);
